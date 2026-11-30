@@ -119,6 +119,104 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
     assert_equal original_expiry.to_i, order.reload.payment_expires_at.to_i
   end
 
+  # HỦY ĐƠN HÀNG
+
+  test "khách hàng có thể hủy đơn COD và hoàn tồn kho" do
+    product = products(:one)
+    product.update!(name: "Sản phẩm kiểm thử hủy đơn COD",
+                    stock: 3, sold_count: 4)
+
+    order = create_order_for(@user)
+    order.order_items.create!(
+      product: product,
+      product_name: product.name,
+      quantity: 2,
+      unit_price: 100_000,
+      total_price: 200_000
+    )
+
+    post cancel_order_url(order)
+
+    assert_redirected_to order_url(order)
+    assert_equal "cancelled", order.reload.status
+    assert_equal 5, product.reload.stock
+    assert_equal 2, product.sold_count
+  end
+
+  test "hủy đơn hàng sẽ hoàn lại lượt sử dụng voucher" do
+    promotion = PromotionCode.create!(
+      code: "CANCEL10",
+      discount_type: :percentage,
+      discount_value: 10,
+      used_count: 1
+    )
+
+    order = create_order_for(@user)
+    order.update!(promotion_code: promotion.code)
+
+    post cancel_order_url(order)
+
+    assert_redirected_to order_url(order)
+    assert_equal 0, promotion.reload.used_count
+    assert_equal "cancelled", order.reload.status
+  end
+
+  test "không hoàn tồn kho hai lần khi hủy đơn hàng" do
+    product = products(:one)
+    product.update!(name: "Sản phẩm kiểm thử hủy đơn hai lần",
+                    stock: 3, sold_count: 2)
+
+    order = create_order_for(@user)
+    order.order_items.create!(
+      product: product,
+      product_name: product.name,
+      quantity: 2,
+      unit_price: 100_000,
+      total_price: 200_000
+    )
+
+    post cancel_order_url(order)
+    assert_equal 5, product.reload.stock
+    assert_equal 0, product.sold_count
+
+    post cancel_order_url(order)
+
+    assert_equal 5, product.reload.stock
+    assert_equal 0, product.reload.sold_count
+    assert_equal "cancelled", order.reload.status
+  end
+
+  test "không thể hủy đơn VNPAY đã thanh toán hoặc đơn đã xác nhận" do
+    paid_order = create_order_for(@user)
+    paid_order.update!(
+      payment_method: :vnpay,
+      payment_status: :paid
+    )
+
+    post cancel_order_url(paid_order)
+
+    assert_redirected_to order_url(paid_order)
+    assert_equal "pending", paid_order.reload.status
+    assert_equal "paid", paid_order.payment_status
+
+    confirmed_order = create_order_for(@user)
+    confirmed_order.update!(status: :confirmed)
+
+    post cancel_order_url(confirmed_order)
+
+    assert_redirected_to order_url(confirmed_order)
+    assert_equal "confirmed", confirmed_order.reload.status
+  end
+
+  test "khách hàng không thể hủy đơn hàng của tài khoản khác" do
+    other_order = create_order_for(@other_user)
+
+    post cancel_order_url(other_order)
+
+    assert_response :not_found
+    assert_equal "pending", other_order.reload.status
+  end
+
   private
 
   def create_order_for(user)

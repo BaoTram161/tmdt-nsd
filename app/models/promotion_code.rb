@@ -78,7 +78,10 @@ class PromotionCode < ApplicationRecord
     if per_user_limit.present?
       return "Vui lòng đăng nhập để sử dụng mã khuyến mãi." unless user
 
-      usage_count = user.orders.where(promotion_code: code).count
+      usage_count = user.orders
+                        .where(promotion_code: code)
+                        .where.not(status: :cancelled)
+                        .count
 
       if usage_count >= per_user_limit
         return "Bạn đã sử dụng hết số lượt cho phép của mã này."

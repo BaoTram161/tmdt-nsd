@@ -2,7 +2,7 @@ class OrdersController < ApplicationController
   PAYMENT_DURATION = 15.minutes
 
   before_action :set_order,
-                only: %i[show payment payment_status retry_payment]
+                only: %i[show payment payment_status retry_payment cancel]
 
   def index
     @orders = Current.user.orders
@@ -72,7 +72,47 @@ class OrdersController < ApplicationController
                 alert: "Không thể tạo phiên thanh toán mới."
   end
 
+  def cancel
+    result = nil
+
+    @order.with_lock do
+      unless cancellable_order?
+        result = [ :alert, "Đơn hàng không thể hủy ở trạng thái hiện tại." ]
+        next
+      end
+
+      @order.order_items.order(:id).includes(:product).each do |item|
+        product = item.product
+        next unless product
+
+        product.with_lock do
+          product.update!(
+            stock: product.stock.to_i + item.quantity,
+            sold_count: [
+              product.sold_count.to_i - item.quantity,
+              0
+            ].max
+          )
+        end
+      end
+
+      promotion = PromotionCode.lock.find_by(code: @order.promotion_code)
+      promotion.decrement!(:used_count) if promotion && promotion.used_count.positive?
+
+      @order.update!(status: :cancelled)
+      result = [ :notice, "Đã hủy đơn hàng thành công." ]
+    end
+
+    redirect_to order_path(@order), result[0] => result[1]
+  end
+
   private
+
+  def cancellable_order?
+    @order.pending? &&
+      @order.unpaid? &&
+      (@order.cod? || @order.vnpay?)
+  end
 
   def set_order
     @order = Current.user.orders

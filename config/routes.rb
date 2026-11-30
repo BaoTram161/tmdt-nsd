@@ -33,6 +33,7 @@ Rails.application.routes.draw do
       get :payment_status
       get :payment
       post :retry_payment
+      post :cancel
     end
   end
 
