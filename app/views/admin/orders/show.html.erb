@@ -197,23 +197,25 @@
       </div>
 
       <%= form_with model: [:admin, @order], method: :patch do |form| %>
-        <div class="flex flex-col gap-3 sm:flex-row">
-          <%= form.select :status,
-                options_for_select(
-                  [
-                    ["Chờ xác nhận", "pending"],
-                    ["Đã xác nhận", "confirmed"],
-                    ["Đang giao", "shipping"],
-                    ["Đã giao", "delivered"],
-                    ["Đã hủy", "cancelled"]
-                  ],
-                  @order.status
-                ),
-                {},
-                class: "flex-1 border border-[#D8D0B8] bg-white px-4 py-3 text-sm outline-none focus:border-[#123D2B]" %>
+        <div class="pb-40">
+          <div class="flex flex-col gap-3 sm:flex-row">
+            <%= form.select :status,
+                  options_for_select(
+                    [
+                      ["Chờ xác nhận", "pending"],
+                      ["Đã xác nhận", "confirmed"],
+                      ["Đang giao", "shipping"],
+                      ["Đã giao", "delivered"],
+                      ["Đã hủy", "cancelled"]
+                    ],
+                    @order.status
+                  ),
+                  {},
+                  class: "flex-1 border border-[#D8D0B8] bg-white px-4 py-3 text-sm outline-none focus:border-[#123D2B]" %>
 
-          <%= form.submit "CẬP NHẬT",
-                class: "cursor-pointer bg-[#123D2B] px-7 py-3 text-xs font-semibold tracking-wide text-white hover:bg-[#1B5B3A]" %>
+            <%= form.submit "CẬP NHẬT",
+                  class: "cursor-pointer bg-[#123D2B] px-7 py-3 text-xs font-semibold tracking-wide text-white hover:bg-[#1B5B3A]" %>
+          </div>
         </div>
       <% end %>
     </div>
